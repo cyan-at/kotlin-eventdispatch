@@ -10,24 +10,10 @@ dispatched in its own coroutine, and finished — and only an event's
 
 ## Install
 
-From Maven Central (Gradle resolves the JVM artifact from the multiplatform one):
-
-```kotlin
-dependencies {
-    implementation("io.github.cyan-at:eventdispatch:0.3.1")
-}
-```
-
-Maven, or Java builds without Gradle metadata: `io.github.cyan-at:eventdispatch-jvm:0.3.1`.
-
-From [JitPack](https://jitpack.io/#cyan-at/kotlin-eventdispatch), built from a git tag:
-
-```kotlin
-repositories { maven("https://jitpack.io") }
-dependencies {
-    implementation("com.github.cyan-at.kotlin-eventdispatch:eventdispatch-jvm:v0.3.1")
-}
-```
+1. **Package:** [`io.github.cyan-at:eventdispatch` on Maven Central](https://central.sonatype.com/artifact/io.github.cyan-at/eventdispatch) (JVM 17+ and Android).
+2. **Install (Gradle):** `implementation("io.github.cyan-at:eventdispatch:0.3.1")`. Maven: `io.github.cyan-at:eventdispatch-jvm:0.3.1`. [JitPack](https://jitpack.io/#cyan-at/kotlin-eventdispatch): add `maven("https://jitpack.io")`, then `com.github.cyan-at.kotlin-eventdispatch:eventdispatch-jvm:v0.3.1`.
+3. **Use:** `import io.github.cyanat.eventdispatch.*`.
+4. **Other languages:** [Python](https://github.com/cyan-at/python-eventdispatch) · [ROS 2](https://github.com/cyan-at/ros2_eventdispatch) · [Go](https://github.com/cyan-at/go-eventdispatch) · [TypeScript](https://github.com/cyan-at/typescript-eventdispatch); all follow the [spec](https://github.com/cyan-at/eventdispatch-spec).
 
 Works from Java too: `enqueue`, `start` and `stop` are plain functions,
 callable from any thread.
