@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Published to Maven Central as `io.github.cyan-at:eventdispatch`, and buildable
+  on JitPack. No changes to the library code.
+- kotlinx-coroutines-core is now an `api` dependency: `Job` and
+  `CoroutineContext` appear in the public API, so users need it on their
+  compile classpath.
+
 ## 0.3.0
 
 First release. Implements eventdispatch spec 0.3, base profile (core, queue, cs),

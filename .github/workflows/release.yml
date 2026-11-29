@@ -1,0 +1,32 @@
+name: release
+
+# Pushing a tag vX.Y.Z uploads that version to Maven Central. The deployment
+# then waits on https://central.sonatype.com/publishing/deployments until it
+# is published there by hand.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  maven-central:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: the tag matches the build version
+        run: |
+          v=$(grep -E '^version = ' build.gradle.kts | sed -E 's/.*"(.*)"/\1/')
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != version $v"; exit 1; }
+      - run: ./gradlew jvmTest
+      - run: ./gradlew publishToMavenCentral --no-configuration-cache
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
