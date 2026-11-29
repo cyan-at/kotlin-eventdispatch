@@ -1,9 +1,11 @@
 plugins {
     kotlin("multiplatform") version "2.0.21"
+    id("com.vanniktech.maven.publish") version "0.34.0"
 }
 
-group = "io.github.cyan-at"
-version = "0.3.0"
+// JitPack serves builds under its own group; Maven Central under the verified namespace
+group = if (System.getenv("JITPACK") == "true") "com.github.cyan-at" else "io.github.cyan-at"
+version = "0.3.1"
 
 kotlin {
     jvmToolchain(17)
@@ -29,12 +31,44 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+            api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1") // Job, CoroutineContext are in the public API
         }
         jvmTest.dependencies {
             implementation(kotlin("test-junit"))
             implementation("junit:junit:4.13.2")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+        }
+    }
+}
+
+mavenPublishing {
+    publishToMavenCentral()
+    // signing needs a key, which only the release workflow has (local and JitPack builds skip it)
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+
+    pom {
+        name.set("eventdispatch")
+        description.set("Kotlin Multiplatform implementation of eventdispatch: events dispatched from a queue, each finish deciding what runs next.")
+        inceptionYear.set("2026")
+        url.set("https://github.com/cyan-at/kotlin-eventdispatch")
+        licenses {
+            license {
+                name.set("The Apache License, Version 2.0")
+                url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("cyan-at")
+                name.set("cyan-at")
+                url.set("https://github.com/cyan-at")
+            }
+        }
+        scm {
+            url.set("https://github.com/cyan-at/kotlin-eventdispatch")
+            connection.set("scm:git:git://github.com/cyan-at/kotlin-eventdispatch.git")
+            developerConnection.set("scm:git:ssh://git@github.com/cyan-at/kotlin-eventdispatch.git")
         }
     }
 }

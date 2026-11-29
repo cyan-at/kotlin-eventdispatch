@@ -8,6 +8,27 @@ dispatched in its own coroutine, and finished — and only an event's
 **eventdispatch spec v0.3: base** (core, queue, cs). Library versions
 0.3.x implement spec 0.3. Targets: JVM (including Android); iOS is planned.
 
+## Install
+
+From Maven Central (Gradle resolves the JVM artifact from the multiplatform one):
+
+```kotlin
+dependencies {
+    implementation("io.github.cyan-at:eventdispatch:0.3.1")
+}
+```
+
+Maven, or Java builds without Gradle metadata: `io.github.cyan-at:eventdispatch-jvm:0.3.1`.
+
+From [JitPack](https://jitpack.io/#cyan-at/kotlin-eventdispatch), built from a git tag:
+
+```kotlin
+repositories { maven("https://jitpack.io") }
+dependencies {
+    implementation("com.github.cyan-at.kotlin-eventdispatch:eventdispatch-jvm:v0.3.1")
+}
+```
+
 Works from Java too: `enqueue`, `start` and `stop` are plain functions,
 callable from any thread.
 

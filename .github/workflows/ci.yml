@@ -21,6 +21,14 @@ jobs:
           java-version: ${{ matrix.java }}
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew jvmTest
+      - name: publish to the local Maven repository (what JitPack and Central receive)
+        run: |
+          ./gradlew publishToMavenLocal
+          ls -R ~/.m2/repository/io/github/cyan-at
+          grep -q '<artifactId>kotlinx-coroutines-core-jvm</artifactId>' ~/.m2/repository/io/github/cyan-at/eventdispatch-jvm/*/eventdispatch-jvm-*.pom
+          grep -A1 'coroutines-core-jvm' ~/.m2/repository/io/github/cyan-at/eventdispatch-jvm/*/eventdispatch-jvm-*.pom | head -4
+          grep -q '<licenses>' ~/.m2/repository/io/github/cyan-at/eventdispatch-jvm/*/eventdispatch-jvm-*.pom
+          ls ~/.m2/repository/io/github/cyan-at/eventdispatch-jvm/*/ | grep -q javadoc
       - name: stress
         run: ./gradlew jvmTest --tests '*ConformanceTest*' --rerun -Dstress=5 -Dseed=${{ github.run_number }}
         timeout-minutes: 20
