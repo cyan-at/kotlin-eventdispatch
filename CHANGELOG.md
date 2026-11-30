@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+- Repository and JitPack group now point at `pontlabsai`
+  (`com.github.pontlabsai`, `pontlabsai/kotlin-eventdispatch`). Maven
+  Central coordinates stay `io.github.cyan-at:eventdispatch`. No code
+  changes.
+
 ## 0.3.1
 
 - Published to Maven Central as `io.github.cyan-at:eventdispatch`, and buildable

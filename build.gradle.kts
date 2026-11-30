@@ -5,7 +5,7 @@ plugins {
 
 // JitPack serves builds under its own group; Maven Central under the verified namespace
 group = if (System.getenv("JITPACK") == "true") "com.github.pontlabsai" else "io.github.cyan-at"
-version = "0.3.1"
+version = "0.3.2"
 
 kotlin {
     jvmToolchain(17)
