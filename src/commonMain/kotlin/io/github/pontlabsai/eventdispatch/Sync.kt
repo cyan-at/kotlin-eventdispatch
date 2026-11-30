@@ -1,4 +1,4 @@
-package io.github.cyanat.eventdispatch
+package io.github.pontlabsai.eventdispatch
 
 /**
  * A short, non-suspending critical section. Never suspend inside

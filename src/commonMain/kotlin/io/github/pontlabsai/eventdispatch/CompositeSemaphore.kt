@@ -1,4 +1,4 @@
-package io.github.cyanat.eventdispatch
+package io.github.pontlabsai.eventdispatch
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

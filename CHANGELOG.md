@@ -2,10 +2,14 @@
 
 ## 0.3.2
 
+- **Breaking:** package renamed `io.github.cyanat.eventdispatch` →
+  `io.github.pontlabsai.eventdispatch`, and Maven Central coordinates
+  renamed `io.github.cyan-at:eventdispatch` →
+  `io.github.pontlabsai:eventdispatch`. Update imports and the dependency
+  coordinate.
 - Repository and JitPack group now point at `pontlabsai`
-  (`com.github.pontlabsai`, `pontlabsai/kotlin-eventdispatch`). Maven
-  Central coordinates stay `io.github.cyan-at:eventdispatch`. No code
-  changes.
+  (`com.github.pontlabsai`, `pontlabsai/kotlin-eventdispatch`). No changes
+  to the library code beyond the package rename.
 
 ## 0.3.1
 

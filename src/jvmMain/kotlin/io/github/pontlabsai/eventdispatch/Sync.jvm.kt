@@ -1,4 +1,4 @@
-package io.github.cyanat.eventdispatch
+package io.github.pontlabsai.eventdispatch
 
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
