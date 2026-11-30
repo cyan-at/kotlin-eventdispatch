@@ -1,4 +1,4 @@
-# JitPack (https://jitpack.io/#cyan-at/kotlin-eventdispatch): Kotlin 2.0 needs JDK 17
+# JitPack (https://jitpack.io/#pontlabsai/kotlin-eventdispatch): Kotlin 2.0 needs JDK 17
 jdk:
   - openjdk17
 install:

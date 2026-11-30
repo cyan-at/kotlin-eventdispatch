@@ -11,9 +11,9 @@ dispatched in its own coroutine, and finished — and only an event's
 ## Install
 
 1. **Package:** [`io.github.cyan-at:eventdispatch` on Maven Central](https://central.sonatype.com/artifact/io.github.cyan-at/eventdispatch) (JVM 17+ and Android).
-2. **Install (Gradle):** `implementation("io.github.cyan-at:eventdispatch:0.3.1")`. Maven: `io.github.cyan-at:eventdispatch-jvm:0.3.1`. [JitPack](https://jitpack.io/#cyan-at/kotlin-eventdispatch): add `maven("https://jitpack.io")`, then `com.github.cyan-at.kotlin-eventdispatch:eventdispatch-jvm:v0.3.1`.
+2. **Install (Gradle):** `implementation("io.github.cyan-at:eventdispatch:0.3.1")`. Maven: `io.github.cyan-at:eventdispatch-jvm:0.3.1`. [JitPack](https://jitpack.io/#pontlabsai/kotlin-eventdispatch): add `maven("https://jitpack.io")`, then `com.github.pontlabsai.kotlin-eventdispatch:eventdispatch-jvm:v0.3.1`.
 3. **Use:** `import io.github.cyanat.eventdispatch.*`.
-4. **Other languages:** [Python](https://github.com/cyan-at/python-eventdispatch) · [ROS 2](https://github.com/cyan-at/ros2_eventdispatch) · [Go](https://github.com/cyan-at/go-eventdispatch) · [TypeScript](https://github.com/cyan-at/typescript-eventdispatch); all follow the [spec](https://github.com/pontlabsai/eventdispatch-spec).
+4. **Other languages:** [Python](https://github.com/pontlabsai/python-eventdispatch) · [ROS 2](https://github.com/pontlabsai/ros2_eventdispatch) · [Go](https://github.com/pontlabsai/go-eventdispatch) · [TypeScript](https://github.com/pontlabsai/typescript-eventdispatch); all follow the [spec](https://github.com/pontlabsai/eventdispatch-spec).
 
 Works from Java too: `enqueue`, `start` and `stop` are plain functions,
 callable from any thread.

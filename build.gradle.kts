@@ -4,7 +4,7 @@ plugins {
 }
 
 // JitPack serves builds under its own group; Maven Central under the verified namespace
-group = if (System.getenv("JITPACK") == "true") "com.github.cyan-at" else "io.github.cyan-at"
+group = if (System.getenv("JITPACK") == "true") "com.github.pontlabsai" else "io.github.cyan-at"
 version = "0.3.1"
 
 kotlin {
@@ -50,7 +50,7 @@ mavenPublishing {
         name.set("eventdispatch")
         description.set("Kotlin Multiplatform implementation of eventdispatch: events dispatched from a queue, each finish deciding what runs next.")
         inceptionYear.set("2026")
-        url.set("https://github.com/cyan-at/kotlin-eventdispatch")
+        url.set("https://github.com/pontlabsai/kotlin-eventdispatch")
         licenses {
             license {
                 name.set("The Apache License, Version 2.0")
@@ -66,9 +66,9 @@ mavenPublishing {
             }
         }
         scm {
-            url.set("https://github.com/cyan-at/kotlin-eventdispatch")
-            connection.set("scm:git:git://github.com/cyan-at/kotlin-eventdispatch.git")
-            developerConnection.set("scm:git:ssh://git@github.com/cyan-at/kotlin-eventdispatch.git")
+            url.set("https://github.com/pontlabsai/kotlin-eventdispatch")
+            connection.set("scm:git:git://github.com/pontlabsai/kotlin-eventdispatch.git")
+            developerConnection.set("scm:git:ssh://git@github.com/pontlabsai/kotlin-eventdispatch.git")
         }
     }
 }
