@@ -34,8 +34,6 @@ class CompositeSemaphore(lefts: Collection<String>) {
     private val rightLock = SyncLock()
     private var rights = HashMap<String, Right>()
 
-    /** CSWaits using this semaphore; guarded by the dispatcher's CS lock. */
-    internal var users = 0
 
     init {
         for (l in lefts) counters[l] = 0

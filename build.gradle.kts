@@ -5,12 +5,13 @@ plugins {
 
 // JitPack serves builds under its own group; Maven Central under the verified namespace
 group = if (System.getenv("JITPACK") == "true") "com.github.pontlabsai" else "io.github.pontlabsai"
-version = "0.3.2"
+version = "0.3.3"
 
 kotlin {
     jvmToolchain(17)
 
     jvm {
+        withJava() // Java tests (src/jvmTest/java): the library as Java code sees it
         testRuns["test"].executionTask.configure {
             useJUnit()
             // conformance runner: -Dspec=..., -Dstress=N, -Dseed=S, -Dmaxdelay=MS
