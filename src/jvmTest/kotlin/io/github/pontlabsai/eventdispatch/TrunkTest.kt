@@ -140,7 +140,18 @@ class TrunkTest {
         }
     }
 
-    private suspend fun quiet(d: SimClockCSBQCVED) = until { d.queueLength == 0 && d.scheduledEvents == 0 && d.liveEvents == 0 }
+    /**
+     * Quiet means nothing queued, scheduled or live, held for 20 polls in a
+     * row: between taking an item off the queue and scheduling it, all
+     * three read zero for a moment, so one reading is not enough.
+     */
+    private suspend fun quiet(d: SimClockCSBQCVED) = withTimeout(5000) {
+        var stable = 0
+        while (stable < 20) {
+            stable = if (d.queueLength == 0 && d.scheduledEvents == 0 && d.liveEvents == 0) stable + 1 else 0
+            delay(2)
+        }
+    }
 
     private class Engine(bb: Blackboard) : SimClockCSBQCVED(bb, "s") {
         val steps: MutableList<Pair<Double, Double>> = Collections.synchronizedList(ArrayList())
