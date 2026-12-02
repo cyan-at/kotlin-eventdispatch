@@ -54,7 +54,7 @@ class BlackboardQueue {
  * [enqueue], [start] and [stop] are plain functions, safe to call from
  * any thread (a camera callback, Java code).
  */
-open class BlackboardQueueCVED(
+open class BlackboardQueueCVED @kotlin.jvm.JvmOverloads constructor(
     blackboard: Blackboard,
     name: String,
     context: CoroutineContext = Dispatchers.Default,
@@ -187,7 +187,8 @@ open class BlackboardQueueCVED(
     /** Appends items in one batch. */
     fun enqueueAll(items: List<Item>) = enqueue(*items.toTypedArray())
 
-    /** Wakes [run] to look at [idle] and the gate again. */
+    /** Wakes [run] to look at [idle] and the gate again. Java sees it as `wake()`: `notify` is final on java.lang.Object. */
+    @kotlin.jvm.JvmName("wake")
     fun notify() = cv.notifyAll()
 
     /** Items queued and not yet drained. Never blocks. */

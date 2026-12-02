@@ -21,7 +21,7 @@ import org.junit.runners.Parameterized
 
 /**
  * Runs the eventdispatch-spec conformance scenarios (spec/ submodule,
- * conformance/README.md). Implemented profiles: base (queue, cs).
+ * conformance/README.md). Implemented profiles: queue, cs, sim, recording.
  *
  * System properties: spec (path, default "spec"), stress (N runs with
  * random delays at every hand-off), seed, maxdelay (ms, default 5).
@@ -35,7 +35,7 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
         private val stress = (System.getProperty("stress") ?: "0").toInt()
         private val seed = (System.getProperty("seed") ?: "1").toLong()
         private val maxDelayMs = (System.getProperty("maxdelay") ?: "5").toLong()
-        private val implemented = setOf("queue", "cs")
+        private val implemented = setOf("queue", "cs", "sim", "recording")
 
         private val rngLock = Any()
         private var rng = Random(seed)
@@ -98,13 +98,18 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
         for (rep in 0 until reps) {
             if (stress > 0) synchronized(rngLock) { rng = Random("$seed:$id:$rep".hashCode()) }
             val err = runBlocking {
-                if (scenario["unit"] == "composite_semaphore") UnitHarness(scenario).run() else Harness(scenario).run()
+                when {
+                    scenario["unit"] == "composite_semaphore" -> UnitHarness(scenario).run()
+                    scenario["dispatch"] == "core" -> CoreHarness(scenario).run()
+                    else -> Harness(scenario).run()
+                }
             }
             if (err != null) throw AssertionError("$id rep $rep (seed $seed): $err")
         }
     }
 
-    // -- fixtures (spec conformance/fixtures.md) ----------------------
+    // -- fixtures (spec conformance/fixtures.md): event types on the
+    // blackboard, tracing into the world kept under bb["fx_world"]
 
     class World {
         private val lock = Any()
@@ -118,43 +123,161 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
         fun openAll() = synchronized(lock) { latches.values.toList() }.forEach { it.complete(Unit) }
     }
 
-    private class Fx(
-        val w: World,
-        val onDispatch: suspend (World, Env, List<Any?>) -> Unit,
-        val onFinish: suspend (World, Env, List<Any?>) -> Unit,
-    ) : Event {
-        override suspend fun dispatch(env: Env, args: List<Any?>) {
-            jitter()
-            onDispatch(w, env, args)
-        }
+    private fun world(bb: Blackboard?) = bb!!["fx_world"] as World
 
-        override suspend fun finish(env: Env, args: List<Any?>) {
-            jitter()
-            onFinish(w, env, args)
+    private fun items(v: List<Any?>): Array<Item> = v.filterIsInstance<List<Any?>>().toTypedArray()
+
+    private fun now(ed: EventDispatch) = (ed as Clocked).now
+
+    private fun enqueue(ed: EventDispatch, list: Array<Item>) = (ed as BlackboardQueueCVED).enqueue(*list)
+
+    private open class FxLog(id: Int, bb: Blackboard?) : CommonEvent(id, bb) {
+        override suspend fun dispatch(ed: EventDispatch, args: List<Any?>): Any? {
+            jitter(); (blackboard!!["fx_world"] as World).add("dispatch", args[0]); return null
+        }
+        override suspend fun finish(ed: EventDispatch, args: List<Any?>) {
+            jitter(); (blackboard!!["fx_world"] as World).add("finish", args[0])
         }
     }
 
-    private fun items(v: List<Any?>): Array<Item> =
-        v.filterIsInstance<List<Any?>>().toTypedArray()
+    private fun fx(
+        onDispatch: (suspend (Event, EventDispatch, List<Any?>) -> Unit)?,
+        onFinish: suspend (Event, EventDispatch, List<Any?>) -> Unit,
+    ) = EventType { id, bb ->
+        object : CommonEvent(id, bb) {
+            override suspend fun dispatch(ed: EventDispatch, args: List<Any?>): Any? {
+                jitter(); onDispatch?.invoke(this, ed, args); return null
+            }
+            override suspend fun finish(ed: EventDispatch, args: List<Any?>) {
+                jitter(); onFinish(this, ed, args)
+            }
+        }
+    }
 
-    private fun registerFixtures(d: Dispatcher, w: World) {
-        fun reg(name: String, onDispatch: suspend (World, Env, List<Any?>) -> Unit, onFinish: suspend (World, Env, List<Any?>) -> Unit) =
-            d.register(name) { Fx(w, onDispatch, onFinish) }
-        val traceDispatch: suspend (World, Env, List<Any?>) -> Unit = { w, _, a -> w.add("dispatch", a[0]) }
-        val traceFinish: suspend (World, Env, List<Any?>) -> Unit = { w, _, a -> w.add("finish", a[0]) }
-        val nothing: suspend (World, Env, List<Any?>) -> Unit = { _, _, _ -> }
-        reg("FxLog", traceDispatch, traceFinish)
-        reg("FxThen", traceDispatch) { w, env, a -> w.add("finish", a[0]); env.enqueue(*items(a.drop(1))) }
-        reg("FxId", nothing) { w, env, a -> w.add("id", a[0], env.id) }
-        reg("FxFail", { w, _, a -> w.add("dispatch", a[0]); throw RuntimeException("FxFail: dispatch error (expected)") }, traceFinish)
-        reg("FxLatch", { w, _, a -> w.add("dispatch", a[0]); w.latch(a[1].toString()).await() }, traceFinish)
-        reg("FxSwitchOff", { w, env, a -> w.add("dispatch", a[0]); env.dispatcher.switch = false }, traceFinish)
-        reg("FxFinishFail", traceDispatch) { w, env, a ->
-            env.enqueue(*items(a.drop(1)))
-            w.add("finish", a[0])
+    private fun simFx(onFinish: suspend (Event, EventDispatch, List<Any?>) -> Unit) = EventType { id, bb ->
+        object : SimEvent(id, bb) {
+            override suspend fun dispatch(ed: EventDispatch, args: List<Any?>): Any? = args[1] // quotes synchronously
+            override suspend fun finish(ed: EventDispatch, args: List<Any?>) {
+                jitter(); onFinish(this, ed, args)
+            }
+        }
+    }
+
+    class FxRec(id: Int, bb: Blackboard?) : RecordingEvent(id, bb) {
+        override suspend fun dispatch(ed: EventDispatch, args: List<Any?>): Any? = args[1]
+        override suspend fun runOutcome(ed: EventDispatch, args: List<Any?>): Any? {
+            jitter()
+            wake = args[3] as Boolean
+            (args.getOrNull(4) as? Number)?.let { actualDuration = it.toDouble() }
+            return args[2]
+        }
+    }
+
+    class FxRecPing(id: Int, bb: Blackboard?) : RecordingEvent(id, bb) {
+        override suspend fun dispatch(ed: EventDispatch, args: List<Any?>): Any? = 1
+        override suspend fun runOutcome(ed: EventDispatch, args: List<Any?>): Any? {
+            jitter(); return "PONG"
+        }
+    }
+
+    class FxRecFail(id: Int, bb: Blackboard?) : RecordingEvent(id, bb) {
+        override suspend fun dispatch(ed: EventDispatch, args: List<Any?>): Any? = args[1]
+        override suspend fun runOutcome(ed: EventDispatch, args: List<Any?>): Any? {
+            jitter(); throw RuntimeException("FxRecFail: run_outcome error (expected)")
+        }
+    }
+
+    class FxRecWall(id: Int, bb: Blackboard?) : RecordingEvent(id, bb) {
+        override suspend fun runOutcome(ed: EventDispatch, args: List<Any?>): Any? {
+            jitter(); wake = args[2] as Boolean; return args[1]
+        }
+    }
+
+    class FxRecWallWait(id: Int, bb: Blackboard?) : RecordingEvent(id, bb) {
+        override suspend fun runOutcome(ed: EventDispatch, args: List<Any?>): Any? {
+            (blackboard!!["fx_world"] as World).add("dispatch", args[0])
+            waitPreempt() // no timeout: ends only by cancel
+            jitter()
+            return "STOPPED"
+        }
+        override fun onPreempt(ed: EventDispatch): Map<String, Any?> {
+            wake = false
+            return mapOf("note" to "stopped")
+        }
+    }
+
+    private fun blackboard(): Blackboard {
+        val bb = Blackboard()
+        bb["fx_world"] = World()
+        val traceD: suspend (Event, EventDispatch, List<Any?>) -> Unit = { e, _, a -> world(e.blackboard).add("dispatch", a[0]) }
+        val traceF: suspend (Event, EventDispatch, List<Any?>) -> Unit = { e, _, a -> world(e.blackboard).add("finish", a[0]) }
+        bb["FxLog"] = fx(traceD, traceF)
+        bb["FxThen"] = fx(traceD) { e, ed, a -> world(e.blackboard).add("finish", a[0]); enqueue(ed, items(a.drop(1))) }
+        bb["FxId"] = fx(null) { e, _, a -> world(e.blackboard).add("id", a[0], e.getId()) }
+        bb["FxFail"] = fx({ e, _, a -> world(e.blackboard).add("dispatch", a[0]); throw RuntimeException("FxFail: dispatch error (expected)") }, traceF)
+        bb["FxLatch"] = fx({ e, _, a -> world(e.blackboard).add("dispatch", a[0]); world(e.blackboard).latch(a[1].toString()).await() }, traceF)
+        bb["FxSwitchOff"] = fx({ e, ed, a -> world(e.blackboard).add("dispatch", a[0]); ed.dispatchSwitch = false }, traceF)
+        bb["FxFinishFail"] = fx(traceD) { e, ed, a ->
+            enqueue(ed, items(a.drop(1)))
+            world(e.blackboard).add("finish", a[0])
             throw RuntimeException("FxFinishFail: finish error (expected)")
         }
+        bb["FxSim"] = simFx { e, ed, a -> world(e.blackboard).add("finish", a[0], now(ed)); enqueue(ed, items(a.drop(2))) }
+        bb["FxSimCancel"] = simFx { e, ed, a -> world(e.blackboard).add("finish", a[0], now(ed)); (ed as SimClockCSBQCVED).cancel((a[2] as Number).toInt()) }
+        bb["FxSimFinishFail"] = simFx { e, ed, a ->
+            world(e.blackboard).add("finish", a[0], now(ed))
+            throw RuntimeException("FxSimFinishFail: finish error (expected)")
+        }
+        bb["FxRec"] = RecordingEventType(::FxRec)
+        bb["FxRecPing"] = RecordingEventType(::FxRecPing)
+        bb["FxRecFail"] = RecordingEventType(::FxRecFail)
+        bb["FxRecWall"] = RecordingEventType(::FxRecWall)
+        bb["FxRecWallWait"] = RecordingEventType(::FxRecWallWait)
+        bb["CSWait"] = CSWait
+        bb["CSRelease"] = CSRelease
+        return bb
     }
+
+    // -- branches of trunk levels (fixtures.md#branches) --------------------
+
+    private class QueueGateOnce(bb: Blackboard, name: String) : BlackboardQueueCVED(bb, name) {
+        @Volatile var closedOnce = false
+        override suspend fun priorCb(blackboard: Blackboard): Boolean {
+            if (!closedOnce) { closedOnce = true; return false }
+            return super.priorCb(blackboard)
+        }
+        override suspend fun postCb(blackboard: Blackboard) { (blackboard["fx_world"] as World).add("post_cb") }
+        override suspend fun afterDrain(blackboard: Blackboard, gateOpen: Boolean) { (blackboard["fx_world"] as World).add("after_drain", gateOpen) }
+    }
+
+    private class QueueRouted(bb: Blackboard, name: String) : BlackboardQueueCVED(bb, name) {
+        override suspend fun doDispatch(blackboard: Blackboard, item: Item): Boolean =
+            super.doDispatch(blackboard, if (item.firstOrNull() == "FxAlias") listOf("FxLog") + item.drop(1) else item)
+    }
+
+    private class CSTraced(bb: Blackboard, name: String) : CSBQCVED(bb, name) {
+        override suspend fun priorCb(blackboard: Blackboard): Boolean {
+            (blackboard["fx_world"] as World).add("prior_cb")
+            return super.priorCb(blackboard)
+        }
+    }
+
+    private class SimStepped(bb: Blackboard, name: String) : SimClockCSBQCVED(bb, name) {
+        override suspend fun stepWorld(fromT: Double, toT: Double) { (blackboard!!["fx_world"] as World).add("step", fromT, toT) }
+    }
+
+    private fun makeDispatch(kind: String, bb: Blackboard): BlackboardQueueCVED = when (kind) {
+        "queue" -> BlackboardQueueCVED(bb, "fx")
+        "cs" -> CSBQCVED(bb, "fx")
+        "sim" -> SimClockCSBQCVED(bb, "fx")
+        "sim-recording" -> SimClockRecordingDispatch(bb, "fx")
+        "wall-recording" -> WallClockRecordingDispatch(bb, "fx")
+        "queue-gate-once" -> QueueGateOnce(bb, "fx")
+        "queue-routed" -> QueueRouted(bb, "fx")
+        "cs-traced" -> CSTraced(bb, "fx")
+        "sim-stepped" -> SimStepped(bb, "fx")
+        else -> throw IllegalArgumentException("unknown dispatch $kind")
+    }.also { it.logger = Logger.Discard }
 
     // -- expectations ---------------------------------------------------
 
@@ -173,36 +296,62 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
         return null
     }
 
+    private fun checkRecords(records: List<Record>, exp: Map<*, *>): String? {
+        val want = exp["equals"] as? List<*> ?: emptyList<Any?>()
+        if (records.size != want.size) return "${records.size} records, want ${want.size}: ${canon(records)}"
+        for ((i, w) in want.withIndex()) {
+            val r = records[i]
+            for ((k, v) in w as Map<*, *>) {
+                when (k) {
+                    "\$present" -> (v as List<*>).forEach { if (it !in r) return "record $i lacks $it: ${canon(r)}" }
+                    "\$absent" -> (v as List<*>).forEach { if (it in r) return "record $i has $it: ${canon(r)}" }
+                    else -> if (k !in r || canon(r[k]) != canon(v)) return "record $i $k = ${canon(r[k])}, want ${canon(v)}: ${canon(r)}"
+                }
+            }
+        }
+        return null
+    }
+
+    private suspend fun settleOn(signature: () -> String, queueLength: () -> Int): String? {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        var last = ""; var stable = 0
+        while (System.nanoTime() < deadline) {
+            val sig = signature()
+            stable = if (sig == last) stable + 1 else 0
+            last = sig
+            if (stable >= 15 && queueLength() == 0) return null
+            delay(10)
+        }
+        return "did not settle: queue, trace, records, live, scheduled = $last"
+    }
+
     // -- dispatch scenarios ----------------------------------------------
 
     private inner class Harness(val sc: Map<String, Any?>) {
-        val w = World()
-        val d = Dispatcher("fx", withCS = sc["dispatch"] == "cs", logger = Logger.Discard).also { registerFixtures(it, w) }
+        val bb = blackboard()
+        val w = world(bb)
+        val d = makeDispatch(sc["dispatch"] as String, bb)
 
-        fun signature() = "${d.queueLength} ${w.snapshot().size} ${d.liveEvents}"
-
-        suspend fun settle(): String? {
-            val deadline = System.nanoTime() + 5_000_000_000L
-            var last = ""; var stable = 0
-            while (System.nanoTime() < deadline) {
-                val sig = signature()
-                stable = if (sig == last) stable + 1 else 0
-                last = sig
-                if (stable >= 15 && d.queueLength == 0) return null
-                delay(10)
-            }
-            return "did not settle: queue, trace, live = $last"
-        }
+        fun records(): List<Record> = (bb[RECORDINGS_KEY] as? RecordingLog)?.snapshot() ?: emptyList()
+        fun signature() = "${d.queueLength} ${w.snapshot().size} ${records().size} ${d.liveEvents} ${(d as? SimClockCSBQCVED)?.scheduledEvents ?: 0}"
 
         suspend fun step(st: Map<*, *>): String? {
             jitter()
             when (val op = st["op"]) {
                 "inject" -> d.enqueue(*items(st["items"] as List<Any?>))
-                "settle" -> return settle()
+                "settle" -> return settleOn(::signature) { d.queueLength }
                 "release_latch" -> w.open(st["key"].toString())
-                "switch" -> d.switch = st["on"] as Boolean
-                "clear_cs_waits" -> d.clearCSWaits(st["key"] as String?)
-                "expect" -> (st["trace"] as? Map<*, *>)?.let { return checkTrace(w.snapshot(), it) }
+                "switch" -> d.dispatchSwitch = st["on"] as Boolean
+                "clear_cs_waits" -> (d as? CSBQCVED)?.clearCsWaits(bb, st["key"] as String?)
+                "cancel" -> {
+                    val id = (st["event_id"] as Number).toInt()
+                    (d as? SimClockCSBQCVED)?.cancel(id)
+                    (d as? WallClockRecordingDispatch)?.cancel(id)
+                }
+                "expect" -> {
+                    (st["trace"] as? Map<*, *>)?.let { e -> checkTrace(w.snapshot(), e)?.let { return it } }
+                    (st["records"] as? Map<*, *>)?.let { e -> checkRecords(records(), e)?.let { return it } }
+                }
                 else -> return "unknown op $op"
             }
             return null
@@ -215,11 +364,47 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
                 return null
             } finally {
                 w.openAll()
-                d.clearCSWaits()
+                (d as? CSBQCVED)?.clearCsWaits(bb)
+                (d as? WallClockRecordingDispatch)?.let { wall -> wall.runningRecordings.forEach { wall.cancel(it) } }
                 d.stop()
                 val stopped = withTimeoutOrNull(2000) { d.join() } != null
                 d.close()
-                if (!stopped) return "dispatcher did not stop"
+                if (!stopped) return "dispatch did not stop"
+            }
+        }
+    }
+
+    /** `core`: an EventDispatch with no queue; dispatch_direct calls its dispatch (trunk.md#eventdispatch). */
+    private inner class CoreHarness(val sc: Map<String, Any?>) {
+        val bb = blackboard()
+        val w = world(bb)
+        val d = EventDispatch(bb, "fx_dispatch").also { it.logger = Logger.Discard }
+
+        suspend fun run(): String? {
+            try {
+                for (raw in sc["steps"] as List<*>) {
+                    val st = raw as Map<*, *>
+                    jitter()
+                    when (val op = st["op"]) {
+                        "dispatch_direct" -> {
+                            val it = st["item"] as List<Any?>
+                            val type = bb[it[0] as String] as EventType<*>
+                            val ds = type.deserialize(d, bb, it.drop(1))
+                            try {
+                                d.dispatch(type.new(ds.eventId, ds.blackboard), ds.args)
+                            } catch (e: IllegalStateException) { // refused: the switch is off
+                            }
+                        }
+                        "settle" -> settleOn({ "0 ${w.snapshot().size} 0 ${d.liveEvents} 0" }, { 0 })?.let { return it }
+                        "switch" -> d.dispatchSwitch = st["on"] as Boolean
+                        "expect" -> (st["trace"] as? Map<*, *>)?.let { e -> checkTrace(w.snapshot(), e)?.let { return it } }
+                        else -> return "unknown op $op for core"
+                    }
+                }
+                return null
+            } finally {
+                w.openAll()
+                d.close()
             }
         }
     }

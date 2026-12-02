@@ -11,6 +11,7 @@ kotlin {
     jvmToolchain(17)
 
     jvm {
+        withJava() // Java tests (src/jvmTest/java): the library as Java code sees it
         testRuns["test"].executionTask.configure {
             useJUnit()
             // conformance runner: -Dspec=..., -Dstress=N, -Dseed=S, -Dmaxdelay=MS

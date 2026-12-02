@@ -86,6 +86,8 @@ class Condition {
     suspend fun awaitFor(timeoutMs: Long, seen: Long = generation): Boolean =
         withTimeoutOrNull(timeoutMs) { await(seen) } != null
 
+    /** Java sees it as `signalAll()`: `notifyAll` is final on java.lang.Object. */
+    @kotlin.jvm.JvmName("signalAll")
     fun notifyAll() {
         val w = lock.locked {
             gen++
@@ -93,8 +95,6 @@ class Condition {
         }
         for (d in w) d.complete(Unit)
     }
-
-    fun notify() = notifyAll()
 }
 
 // -- events -----------------------------------------------------------------
@@ -213,7 +213,7 @@ object Handoff {
  *
  * Every level is open: subclass it and override only the hooks you need.
  */
-open class EventDispatch(
+open class EventDispatch @kotlin.jvm.JvmOverloads constructor(
     blackboard: Blackboard? = null,
     edId: String? = null,
     context: CoroutineContext = Dispatchers.Default,

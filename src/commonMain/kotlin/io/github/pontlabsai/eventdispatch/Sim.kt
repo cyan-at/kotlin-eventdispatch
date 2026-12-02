@@ -59,7 +59,7 @@ private const val YIELD_EVERY = 256
  * cycle, soonest first, ties in quote order. A subclass that steps an
  * engine overrides [stepWorld] and [engineAttached].
  */
-open class SimClockCSBQCVED(
+open class SimClockCSBQCVED @kotlin.jvm.JvmOverloads constructor(
     blackboard: Blackboard,
     name: String,
     context: CoroutineContext = Dispatchers.Default,

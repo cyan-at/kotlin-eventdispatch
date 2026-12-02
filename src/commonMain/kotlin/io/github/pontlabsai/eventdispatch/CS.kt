@@ -57,7 +57,7 @@ fun volatileOf(blackboard: Blackboard): CsState = blackboard.getOrPut(VOLATILE_K
  * `CSBQCVED(blackboard, name)`. Its [priorCb] is the CS gate. Registers
  * `CSWait` and `CSRelease` on the blackboard if they are absent.
  */
-open class CSBQCVED(
+open class CSBQCVED @kotlin.jvm.JvmOverloads constructor(
     blackboard: Blackboard,
     name: String,
     context: CoroutineContext = Dispatchers.Default,

@@ -193,7 +193,7 @@ interface RecordingMixin {
  * `SimClockRecordingDispatch(blackboard, name)`. A recording event's
  * `runOutcome` runs at completion time; its record carries the quote.
  */
-open class SimClockRecordingDispatch(
+open class SimClockRecordingDispatch @kotlin.jvm.JvmOverloads constructor(
     blackboard: Blackboard,
     name: String,
     context: CoroutineContext = Dispatchers.Default,
@@ -253,7 +253,7 @@ open class SimClockRecordingDispatch(
  * `dispatch` runs first (its quote is ignored), then `runOutcome`; the
  * record is written when it returns. [now] is monotonic seconds.
  */
-open class WallClockRecordingDispatch(
+open class WallClockRecordingDispatch @kotlin.jvm.JvmOverloads constructor(
     blackboard: Blackboard,
     name: String,
     context: CoroutineContext = Dispatchers.Default,
