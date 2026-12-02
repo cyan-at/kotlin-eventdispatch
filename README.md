@@ -166,8 +166,36 @@ EventDispatches.join(d, 5, TimeUnit.SECONDS);
 the blocking forms of `join` and `take`. Two JVM names differ from the
 Kotlin ones, because `java.lang.Object` has final methods of the same
 names: `Condition.notifyAll()` is `signalAll()` and
-`BlackboardQueueCVED.notify()` is `wake()`. The hooks (`priorCb`,
-`doDispatch`, ...) are `suspend` functions: branch a level in Kotlin.
+`BlackboardQueueCVED.notify()` is `wake()`.
+
+### Branching from Java
+
+The hooks are Kotlin `suspend` functions, so each level has a Java
+twin whose hooks are plain methods: `BlockingBlackboardQueueCVED`,
+`BlockingCSBQCVED`, `BlockingSimClockCSBQCVED`,
+`BlockingSimClockRecordingDispatch` and `BlockingWallClockRecordingDispatch`.
+Override `idleBlocking`, `priorCbBlocking`, `drainBlocking`,
+`doDispatchBlocking`, `postCbBlocking`, `afterDrainBlocking` (and
+`stepWorldBlocking` on the sim levels); `super.xBlocking(...)` runs the
+level's own hook. They run on `Dispatchers.IO`, so they may block.
+
+```java
+class Gated extends BlockingCSBQCVED {
+    Gated(Blackboard bb) { super(bb, "main"); }
+
+    @Override public boolean priorCbBlocking(Blackboard bb) {
+        return ready() && super.priorCbBlocking(bb); // then the CS gate
+    }
+
+    @Override public boolean doDispatchBlocking(Blackboard bb, List<?> item) {
+        return super.doDispatchBlocking(bb, route(item));
+    }
+}
+```
+
+The conformance suite runs every branch scenario twice: once with a
+Kotlin branch and once with the same branch written in Java
+(`src/jvmTest/java/.../JavaBranches.java`).
 
 ## Build and test
 

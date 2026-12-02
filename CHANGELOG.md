@@ -19,9 +19,11 @@ support. **Breaking:** the 0.3.2 API (`Dispatcher`, `Registry`, `Env`,
 - Overridable hooks: `dispatch`, `dispatchFinish`, `reserveEventId` /
   `releaseEventId`, `idle`, `priorCb`, `drain`, `doDispatch`, `postCb`,
   `afterDrain`, `stepWorld`, `engineAttached`, `cancel`.
-- Java: `BlockingEvent`, `BlockingSimEvent`, `BlockingRecordingEvent`,
-  `EventDispatches.join` / `take`, and plain constructors
-  (`@JvmOverloads`).
+- Java: `BlockingEvent`, `BlockingSimEvent`, `BlockingRecordingEvent`;
+  a `Blocking*` twin of every level whose hooks (`priorCbBlocking`,
+  `doDispatchBlocking`, ...) Java can override and call `super` on;
+  `EventDispatches.join` / `take`; plain constructors (`@JvmOverloads`).
+  The branch scenarios also run against branches written in Java.
 - Passes all 58 conformance scenarios of the claimed profiles (spec
   v0.3.3), including the trunk branches, under stress too.
 

@@ -36,6 +36,7 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
         private val seed = (System.getProperty("seed") ?: "1").toLong()
         private val maxDelayMs = (System.getProperty("maxdelay") ?: "5").toLong()
         private val implemented = setOf("queue", "cs", "sim", "recording")
+        private val javaBranches = setOf("queue-gate-once", "queue-routed", "cs-traced", "sim-stepped")
 
         private val rngLock = Any()
         private var rng = Random(seed)
@@ -101,7 +102,9 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
                 when {
                     scenario["unit"] == "composite_semaphore" -> UnitHarness(scenario).run()
                     scenario["dispatch"] == "core" -> CoreHarness(scenario).run()
-                    else -> Harness(scenario).run()
+                    else -> Harness(scenario, java = false).run()
+                        // a branch is also run as written in Java, on the Blocking* levels
+                        ?: if (scenario["dispatch"] in javaBranches) Harness(scenario, java = true).run()?.let { "(Java branch) $it" } else null
                 }
             }
             if (err != null) throw AssertionError("$id rep $rep (seed $seed): $err")
@@ -266,7 +269,7 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
         override suspend fun stepWorld(fromT: Double, toT: Double) { (blackboard!!["fx_world"] as World).add("step", fromT, toT) }
     }
 
-    private fun makeDispatch(kind: String, bb: Blackboard): BlackboardQueueCVED = when (kind) {
+    private fun makeDispatch(kind: String, bb: Blackboard, java: Boolean): BlackboardQueueCVED = (if (java) io.github.pontlabsai.eventdispatch.java.JavaBranches.make(kind, bb, "fx") else null) ?: when (kind) {
         "queue" -> BlackboardQueueCVED(bb, "fx")
         "cs" -> CSBQCVED(bb, "fx")
         "sim" -> SimClockCSBQCVED(bb, "fx")
@@ -327,10 +330,10 @@ class ConformanceTest(private val id: String, private val scenario: Map<String, 
 
     // -- dispatch scenarios ----------------------------------------------
 
-    private inner class Harness(val sc: Map<String, Any?>) {
+    private inner class Harness(val sc: Map<String, Any?>, java: Boolean) {
         val bb = blackboard()
         val w = world(bb)
-        val d = makeDispatch(sc["dispatch"] as String, bb)
+        val d = makeDispatch(sc["dispatch"] as String, bb, java)
 
         fun records(): List<Record> = (bb[RECORDINGS_KEY] as? RecordingLog)?.snapshot() ?: emptyList()
         fun signature() = "${d.queueLength} ${w.snapshot().size} ${records().size} ${d.liveEvents} ${(d as? SimClockCSBQCVED)?.scheduledEvents ?: 0}"
